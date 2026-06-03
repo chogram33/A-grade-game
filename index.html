@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>A+을 맞아라! - 하이틴 컴백 에디션</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/DungGeunMo.css">
+    <style>
+        :root {
+            --hot-pink: #ff69b4;
+            --soft-blue: #4da6ff;
+            --neon-green: #ccff00;
+        }
+
+        body {
+            text-align: center;
+            background-color: #ffffff;
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 20px 20px;
+            font-family: 'DungGeunMo', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .header-box {
+            display: inline-block;
+            background: linear-gradient(to right, var(--neon-green), #99ff66);
+            border: 4px solid #000;
+            border-radius: 50px;
+            padding: 10px 40px;
+            margin-bottom: 20px;
+            box-shadow: 5px 5px 0px #000;
+        }
+
+        #setup-screen {
+            background: #fff;
+            border: 5px solid #000;
+            border-radius: 40px;
+            padding: 30px;
+            max-width: 760px;
+            margin: 20px auto;
+            box-shadow: 10px 10px 0px var(--soft-blue);
+        }
+
+        .setup-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .drop-box {
+            background: #fdfdfd;
+            border: 3px dashed #000;
+            padding: 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 14px;
+            min-height: 78px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            line-height: 1.5;
+            user-select: none;
+        }
+
+        .drop-box.done {
+            background: var(--neon-green);
+            border-style: solid;
+            box-shadow: 3px 3px 0px #000;
+        }
+
+        .drop-box.dragover {
+            background: #ffe6f2;
+            transform: scale(1.03);
+        }
+
+        .drop-box:hover {
+            background: #f7fbff;
+        }
+
+        #game-ui {
+            display: none;
+        }
+
+        canvas#gameCanvas {
+            border: 5px solid #000;
+            border-radius: 30px;
+            display: block;
+            margin: 0 auto;
+            box-shadow: 10px 10px 0px var(--soft-blue);
+            background: #fff;
+        }
+
+        .result-screen {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .result-box {
+            background: linear-gradient(to right, #ff80bf, #ffb3d9);
+            border: 5px solid #000;
+            border-radius: 60px;
+            padding: 40px;
+            box-shadow: 10px 10px 0px #000;
+        }
+
+        .img-box {
+            width: 220px;
+            height: 220px;
+            border: 4px solid #000;
+            border-radius: 30px;
+            overflow: hidden;
+            margin: 20px auto;
+            background: #fff;
+        }
+
+        .img-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .btn {
+            margin-top: 20px;
+            padding: 15px 40px;
+            font-family: 'DungGeunMo';
+            font-size: 22px;
+            background: var(--neon-green);
+            border: 4px solid #000;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 5px 5px 0px #000;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            background: var(--hot-pink);
+            color: #fff;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .sub-text {
+            font-size: 13px;
+            margin-top: 12px;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        #status-text {
+            margin-top: 14px;
+            min-height: 22px;
+            font-size: 13px;
+            color: #444;
+        }
+
+        #picker-input {
+            display: none;
+        }
+
+        .hint {
+            display: block;
+            margin-top: 6px;
+            font-size: 11px;
+            color: #666;
+        }
+
+        @media (max-width: 700px) {
+            .setup-grid {
+                grid-template-columns: 1fr;
+            }
+
+            canvas#gameCanvas {
+                width: 100%;
+                max-width: 500px;
+                height: auto;
+            }
+
+            .btn {
+                font-size: 18px;
+                padding: 13px 26px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="setup-screen">
+        <div class="header-box">
+            <h1 style="margin:0; font-size:28px;">PHOTO UPLOAD</h1>
+        </div>
+
+        <p style="font-weight:bold;">이미지 8장을 각 칸에 드래그하거나 클릭해서 넣어주세요!</p>
+
+        <div class="setup-grid">
+            <div id="d-bg" class="drop-box">📄 배경 (구겨진 종이)<span class="hint">드래그 또는 클릭</span></div>
+            <div id="d-player" class="drop-box">🏃 캐릭터 (대학생)<span class="hint">드래그 또는 클릭</span></div>
+            <div id="d-success" class="drop-box">🎓 성공 (학사모)<span class="hint">드래그 또는 클릭</span></div>
+            <div id="d-fail" class="drop-box">👨‍🏫 교수님 (실패)<span class="hint">드래그 또는 클릭</span></div>
+            <div id="d-f" class="drop-box">❌ F 학점<span class="hint">드래그 또는 클릭</span></div>
+            <div id="d-ap" class="drop-box">💎 A+ 학점<span class="hint">드래그 또는 클릭</span></div>
+            <div id="d-a" class="drop-box">⭐ A 학점<span class="hint">드래그 또는 클릭</span></div>
+            <div id="d-p" class="drop-box">⚪ P 학점<span class="hint">드래그 또는 클릭</span></div>
+        </div>
+
+        <div class="btn-row">
+            <button id="start-btn" class="btn" style="display:none;">게임 시작하기 🚀</button>
+            <button id="clear-storage-btn" class="btn" style="background:#ffd1dc;">저장된 사진 지우기</button>
+        </div>
+
+        <div class="sub-text">
+            한 번 업로드한 사진은 같은 브라우저에서 자동 저장됩니다.<br>
+            드래그앤드롭도 되고, 클릭해서 파일 선택도 돼요.
+        </div>
+
+        <div id="status-text"></div>
+        <input type="file" id="picker-input" accept="image/*">
+    </div>
+
+    <div id="game-ui">
+        <div class="header-box"><h1>A+을 맞아라!</h1></div><br>
+        <div style="font-size: 22px; margin-bottom: 15px;">
+            TIME: <span id="timer" style="color:var(--hot-pink)">60</span> |
+            SCORE: <span id="score" style="color:var(--soft-blue)">0</span>
+        </div>
+        <canvas id="gameCanvas" width="500" height="600"></canvas>
+    </div>
+
+    <div id="resPage" class="result-screen">
+        <div class="result-box" id="res-box-style">
+            <h1 id="res-title" style="color:#fff; text-shadow:3px 3px #000; font-size:40px;">CLEAR!</h1>
+            <div class="img-box"><img id="res-img"></div>
+            <div style="font-size: 24px; color:#fff;">SCORE: <span id="res-score">0</span></div>
+            <button class="btn" onclick="resetGame()">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // 글로벌 상태 변수 및 이미지 설정
+        // ============================================
+        const imgs = {
+            bg: null,
+            player: null,
+            success: null,
+            fail: null,
+            f: null,
+            ap: null,
+            a: null,
+            p: null
+        };
+
+        const IMAGE_KEYS = ['bg', 'player', 'success', 'fail', 'f', 'ap', 'a', 'p'];
+
+        const LABELS = {
+            bg: '📄 배경 (구겨진 종이)',
+            player: '🏃 캐릭터 (대학생)',
+            success: '🎓 성공 (학사모)',
+            fail: '👨‍🏫 교수님 (실패)',
+            f: '❌ F 학점',
+            ap: '💎 A+ 학점',
+            a: '⭐ A 학점',
+            p: '⚪ P 학점'
+        };
+
+        let score = 0;
+        let timeLeft = 60;
+        let gameActive = false;
+        let timerInterval = null;
+        let spawnInterval = null;
+        let currentPickKey = null;
+
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const items = [];
+        const statusText = document.getElementById("status-text");
+        const pickerInput = document.getElementById("picker-input");
+
+        const p = { x: 210, y: 460, w: 90, h: 120 };
+        const keys = {};
+
+        // ============================================
+        // 말풍선 상태 관리 및 설정
+        // ============================================
+        let bubbleState = {
+            active: false,         // 말풍선 활성화 여부
+            isSuccess: false,       // 성공/실패 여부
+            startFrame: 0,          // 애니메이션 시작 프레임
+            frameCount: 0           // 전역 프레임 카운터
+        };
+
+        const BUBBLE_CONFIG = {
+            width: 220,
+            height: 70,
+            padding: 15,            // 캐릭터와의 거리
+            tailSize: 12,           // 꼬리 크기
+            fadeInDuration: 20,     // Fade-in 프레임 수
+            floatDistance: 8,       // 위로 뜨는 거리
+            borderWidth: 4,
+            shadowOffset: 4,
+            success: {
+                bg: '#1a1a2e',
+                border: '#00ff90',
+                shadow: '#006633',
+                text: '#00ff90'
+            },
+            fail: {
+                bg: '#1a1a2e',
+                border: '#ff4040',
+                shadow: '#661616',
+                text: '#ff4040'
+            }
+        };
+
+        // ============================================
+        // 이미지 업로드 및 저장 시스템
+        // ============================================
+        function setStatus(msg) {
+            statusText.innerText = msg || '';
+        }
+
+        function storageKey(key) {
+            return 'grade_game_' + key;
+        }
+
+        function updateStartButton() {
+            const ready = IMAGE_KEYS.every(key => imgs[key] !== null);
+            document.getElementById('start-btn').style.display = ready ? 'inline-block' : 'none';
+        }
+
+        function getBoxHtml(label) {
+            return `${label}<span class="hint">드래그 또는 클릭</span>`;
+        }
+
+        function markBoxDone(key, text = '✅ 저장됨') {
+            const box = document.getElementById('d-' + key);
+            box.classList.add('done');
+            box.innerHTML = `${text}<span class="hint">다시 넣으려면 드래그 또는 클릭</span>`;
+        }
+
+        function resetBoxLabel(key) {
+            const box = document.getElementById('d-' + key);
+            box.classList.remove('done');
+            box.innerHTML = getBoxHtml(LABELS[key]);
+        }
+
+        function createImage(dataUrl) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = dataUrl;
+            });
+        }
+
+        function fileToDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function getScaledSize(width, height, maxW, maxH) {
+            const ratio = Math.min(maxW / width, maxH / height, 1);
+            return {
+                width: Math.round(width * ratio),
+                height: Math.round(height * ratio)
+            };
+        }
+
+        async function compressImageFile(file, options = {}) {
+            const {
+                maxWidth = 900,
+                maxHeight = 900,
+                qualitySteps = [0.88, 0.78, 0.68, 0.58],
+                formats = ['image/webp', 'image/jpeg']
+            } = options;
+
+            const originalDataUrl = await fileToDataURL(file);
+            const originalImg = await createImage(originalDataUrl);
+
+            const { width, height } = getScaledSize(
+                originalImg.width,
+                originalImg.height,
+                maxWidth,
+                maxHeight
+            );
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = width;
+            tempCanvas.height = height;
+            const tctx = tempCanvas.getContext('2d');
+
+            tctx.clearRect(0, 0, width, height);
+            tctx.drawImage(originalImg, 0, 0, width, height);
+
+            let best = originalDataUrl;
+
+            for (const format of formats) {
+                for (const quality of qualitySteps) {
+                    try {
+                        const compressed = tempCanvas.toDataURL(format, quality);
+
+                        if (compressed.length < best.length) {
+                            best = compressed;
+                        }
+
+                        if (compressed.length < 900000) {
+                            return compressed;
+                        }
+                    } catch (e) {
+                        console.warn('압축 실패', format, quality, e);
+                    }
+                }
+            }
+            return best;
+        }
+
+        function trySaveToStorage(key, dataUrl) {
+            try {
+                localStorage.setItem(storageKey(key), dataUrl);
+                return true;
+            } catch (e) {
+                console.warn('저장 실패', e);
+                return false;
+            }
+        }
+
+        async function robustSaveImage(key, file) {
+            setStatus('이미지 압축 중...');
+
+            let compressed = await compressImageFile(file, {
+                maxWidth: 900,
+                maxHeight: 900,
+                qualitySteps: [0.88, 0.78, 0.68, 0.58],
+                formats: ['image/webp', 'image/jpeg']
+            });
+
+            if (trySaveToStorage(key, compressed)) {
+                setStatus('저장 완료!');
+                return compressed;
+            }
+
+            setStatus('저장 공간 부족... 더 강하게 압축 중');
+
+            compressed = await compressImageFile(file, {
+                maxWidth: 650,
+                maxHeight: 650,
+                qualitySteps: [0.72, 0.60, 0.50, 0.42],
+                formats: ['image/webp', 'image/jpeg']
+            });
+
+            if (trySaveToStorage(key, compressed)) {
+                setStatus('강한 압축으로 저장 완료!');
+                return compressed;
+            }
+
+            throw new Error('이미지 저장 실패');
+        }
+
+        async function handleFile(file, key) {
+            if (!file || !file.type.startsWith('image/')) {
+                alert('이미지 파일만 넣을 수 있어요!');
+                return;
+            }
+
+            const box = document.getElementById('d-' + key);
+
+            try {
+                box.innerHTML = '⏳ 압축 중...';
+                setStatus(`${LABELS[key]} 처리 중...`);
+
+                const savedDataUrl = await robustSaveImage(key, file);
+                const img = await createImage(savedDataUrl);
+
+                imgs[key] = img;
+                markBoxDone(key, '✅ 로드 완료');
+                updateStartButton();
+                setStatus('업로드 + 압축 + 저장 완료!');
+            } catch (e) {
+                console.error(e);
+                resetBoxLabel(key);
+                setStatus('저장 실패');
+                alert('이미지 저장에 실패했어요 😢\n사진 크기를 더 줄이거나 JPG/WebP 이미지를 써보세요!');
+            }
+        }
+
+        function openPickerFor(key) {
+            currentPickKey = key;
+            pickerInput.value = '';
+            pickerInput.click();
+        }
+
+        function setup(id, key) {
+            const el = document.getElementById(id);
+
+            el.ondragover = (e) => {
+                e.preventDefault();
+                el.classList.add('dragover');
+            };
+
+            el.ondragleave = () => {
+                el.classList.remove('dragover');
+            };
+
+            el.ondrop = async (e) => {
+                e.preventDefault();
+                el.classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                await handleFile(file, key);
+            };
+
+            el.onclick = () => {
+                openPickerFor(key);
+            };
+        }
+
+        pickerInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file || !currentPickKey) return;
+            await handleFile(file, currentPickKey);
+        });
+
+        function loadSavedImages() {
+            let loadedCount = 0;
+
+            IMAGE_KEYS.forEach(async (key) => {
+                const saved = localStorage.getItem(storageKey(key));
+                if (!saved) return;
+
+                try {
+                    const img = await createImage(saved);
+                    imgs[key] = img;
+                    markBoxDone(key, '✅ 저장됨');
+                    loadedCount++;
+                    updateStartButton();
+                } catch (e) {
+                    console.warn('복원 실패', key, e);
+                }
+            });
+
+            setTimeout(() => {
+                const hasAny = IMAGE_KEYS.some(key => imgs[key] !== null);
+                if (hasAny) {
+                    setStatus('저장된 사진을 자동으로 불러왔어요.');
+                    setTimeout(() => setStatus(''), 1800);
+                }
+            }, 250);
+        }
+
+        function clearSavedImages() {
+            IMAGE_KEYS.forEach(key => {
+                localStorage.removeItem(storageKey(key));
+                imgs[key] = null;
+                resetBoxLabel(key);
+            });
+
+            updateStartButton();
+            setStatus('저장된 사진을 모두 지웠어요!');
+            alert('저장된 사진을 모두 지웠어요!');
+        }
+
+        IMAGE_KEYS.forEach(key => {
+            setup('d-' + key, key);
+        });
+
+        document.getElementById('clear-storage-btn').onclick = () => {
+            clearSavedImages();
+        };
+
+        // ============================================
+        // 게임 루프 및 핵심 제어 파트
+        // ============================================
+        document.getElementById('start-btn').onclick = () => {
+            document.getElementById('setup-screen').style.display = 'none';
+            document.getElementById('game-ui').style.display = 'block';
+            gameActive = true;
+            loop();
+            startTimer();
+        };
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            clearInterval(spawnInterval);
+
+            timerInterval = setInterval(() => {
+                if (!gameActive) {
+                    clearInterval(timerInterval);
+                    return;
+                }
+
+                timeLeft--;
+                document.getElementById('timer').innerText = timeLeft;
+
+                if (timeLeft <= 0) endGame();
+            }, 1000);
+
+            spawnInterval = setInterval(() => {
+                if (gameActive) spawn();
+                else clearInterval(spawnInterval);
+            }, 800);
+        }
+
+        function spawn() {
+            const types = [
+                { s: -20, i: imgs.f },
+                { s: 50, i: imgs.ap },
+                { s: 20, i: imgs.a },
+                { s: 10, i: imgs.p }
+            ];
+
+            const type = types[Math.floor(Math.random() * 4)];
+
+            items.push({
+                x: Math.random() * 440,
+                y: -50,
+                w: 55,
+                h: 55,
+                ...type,
+                spd: 4 + Math.random() * 4
+            });
+        }
+
+        window.onkeydown = (e) => keys[e.code] = true;
+        window.onkeyup = (e) => keys[e.code] = false;
+
+        function loop() {
+            if (!gameActive) return;
+            
+            // 프레임 카운터 증가
+            bubbleState.frameCount++;
+
+            if (keys.ArrowLeft && p.x > 0) p.x -= 10;
+            if (keys.ArrowRight && p.x < 410) p.x += 10;
+
+            ctx.clearRect(0, 0, 500, 600);
+
+            if (imgs.bg) ctx.drawImage(imgs.bg, 0, 0, 500, 600);
+            if (imgs.player) ctx.drawImage(imgs.player, p.x, p.y, p.w, p.h);
+
+            // 아이템 처리
+            for (let i = items.length - 1; i >= 0; i--) {
+                const it = items[i];
+                it.y += it.spd;
+
+                if (it.i) ctx.drawImage(it.i, it.x, it.y, it.w, it.h);
+
+                const collided =
+                    it.x < p.x + p.w &&
+                    it.x + it.w > p.x &&
+                    it.y < p.y + p.h &&
+                    it.y + it.h > p.y;
+
+                if (collided) {
+                    score = Math.max(0, score + it.s);
+                    document.getElementById('score').innerText = score;
+                    items.splice(i, 1);
+                } else if (it.y > 600) {
+                    items.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        // ============================================
+        // 말풍선 드로잉 & 이펙트 시스템 함수
+        // ============================================
+        function drawResultBubble(isSuccess, targetImage) {
+            if (!bubbleState.active) return;
+            
+            const config = BUBBLE_CONFIG;
+            const theme = isSuccess ? config.success : config.fail;
+            const message = isSuccess 
+                ? "야호! A+! 과탑입니다!" 
+                : "자네는 재.수.강! 일세.";
+            
+            // 애니메이션 진행도 계산 (0 ~ 1)
+            const elapsed = bubbleState.frameCount - bubbleState.startFrame;
+            const progress = Math.min(elapsed / config.fadeInDuration, 1);
+            
+            // 이징 함수 (부드러운 감속)
+            const easeOut = 1 - Math.pow(1 - progress, 3);
+            
+            // 투명도 (Fade-in)
+            const alpha = easeOut;
+            
+            // 위로 뜨는 효과
+            const floatOffset = (1 - easeOut) * config.floatDistance;
+            
+            // 위치 계산 (왼쪽 위 대각선)
+            let bubbleX = targetImage.x - config.width - config.padding;
+            let bubbleY = targetImage.y - config.height - config.padding - floatOffset;
+            
+            // 경계 처리 (Clamp)
+            const canvasWidth = canvas.width;
+            const canvasHeight = canvas.height;
+            
+            // 왼쪽 밖으로 나가면 → 캐릭터 오른쪽으로
+            if (bubbleX < 5) {
+                bubbleX = targetImage.x + targetImage.w + config.padding;
+            }
+            
+            // 오른쪽 밖으로 나가면 → 왼쪽으로 다시
+            if (bubbleX + config.width > canvasWidth - 5) {
+                bubbleX = canvasWidth - config.width - 5;
+            }
+            
+            // 위쪽 밖으로 나가면 → 캐릭터 아래로
+            if (bubbleY < 5) {
+                bubbleY = targetImage.y + targetImage.h + config.padding;
+            }
+            
+            // 정수 좌표로 변환 (픽셀 선명도)
+            bubbleX = Math.floor(bubbleX);
+            bubbleY = Math.floor(bubbleY);
+            
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            
+            // 픽셀 렌더링 설정
+            ctx.imageSmoothingEnabled = false;
+            
+            // ① 도트 그림자
+            ctx.fillStyle = theme.shadow;
+            ctx.fillRect(
+                bubbleX + config.shadowOffset,
+                bubbleY + config.shadowOffset,
+                config.width,
+                config.height
+            );
+            
+            // ② 메인 배경
+            ctx.fillStyle = theme.bg;
+            ctx.fillRect(bubbleX, bubbleY, config.width, config.height);
+            
+            // ③ 픽셀 테두리 (도트 느낌)
+            drawPixelBorder(bubbleX, bubbleY, config.width, config.height, theme.border, config.borderWidth);
+            
+            // ④ 꼬리 그리기 (오른쪽 아래 방향)
+            drawBubbleTail(
+                bubbleX + config.width - 20,
+                bubbleY + config.height,
+                config.tailSize,
+                theme.bg,
+                theme.border
+            );
+            
+            // ⑤ 텍스트
+            ctx.fillStyle = theme.text;
+            ctx.font = "12px 'DungGeunMo', 'Press Start 2P', monospace";
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            
+            const textX = Math.floor(bubbleX + config.width / 2);
+            const textY = Math.floor(bubbleY + config.height / 2);
+            
+            ctx.fillText(message, textX, textY);
+            
+            ctx.restore();
+        }
+
+        function drawPixelBorder(x, y, w, h, color, thickness) {
+            ctx.fillStyle = color;
+            
+            // 상단, 하단, 좌측, 우측
+            ctx.fillRect(x, y, w, thickness);
+            ctx.fillRect(x, y + h - thickness, w, thickness);
+            ctx.fillRect(x, y, thickness, h);
+            ctx.fillRect(x + w - thickness, y, thickness, h);
+            
+            // 모서리 도트 효과
+            const dot = thickness;
+            ctx.fillRect(x + thickness, y + thickness, dot, dot);
+            ctx.fillRect(x + w - thickness * 2, y + thickness, dot, dot);
+            ctx.fillRect(x + thickness, y + h - thickness * 2, dot, dot);
+            ctx.fillRect(x + w - thickness * 2, y + h - thickness * 2, dot, dot);
+        }
+
+        function drawBubbleTail(x, y, size, bgColor, borderColor) {
+            ctx.fillStyle = borderColor;
+            for (let i = 0; i < size; i++) {
+                const rowWidth = size - i;
+                ctx.fillRect(Math.floor(x + i), Math.floor(y + i), rowWidth, 2);
+            }
+            
+            ctx.fillStyle = bgColor;
+            for (let i = 2; i < size - 1; i++) {
+                const rowWidth = size - i - 2;
+                if (rowWidth > 0) {
+                    ctx.fillRect(Math.floor(x + i + 1), Math.floor(y + i), rowWidth, 2);
+                }
+            }
+        }
+
+        function showResultBubble(isSuccess) {
+            bubbleState.active = true;
+            bubbleState.isSuccess = isSuccess;
+            bubbleState.startFrame = bubbleState.frameCount;
+        }
+
+        function hideResultBubble() {
+            bubbleState.active = false;
+        }
+
+        // ============================================
+        // 게임 오버 및 라운드 재설정 파트
+        // ============================================
+        function endGame() {
+            gameActive = false;
+            clearInterval(timerInterval);
+            clearInterval(spawnInterval);
+
+            const win = score >= 400;
+            
+            // 말풍선 활성화
+            showResultBubble(win);
+            
+            // 결과 화면 표시 전에 잠시 말풍선 애니메이션 보여주기
+            setTimeout(() => {
+                renderFinalFrame(win);
+                
+                // 1.5초 후 결과 팝업창 레이어 전환
+                setTimeout(() => {
+                    hideResultBubble();
+                    document.getElementById('game-ui').style.display = 'none';
+                    document.getElementById('resPage').style.display = 'flex';
+                    document.getElementById('res-score').innerText = score;
+                    
+                    const resBox = document.getElementById('res-box-style');
+                    document.getElementById('res-title').innerText = win ? "STAGE CLEAR! 🎉" : "GAME OVER... 😭";
+                    document.getElementById('res-img').src = win ? imgs.success?.src : imgs.fail?.src;
+                    resBox.style.background = win
+                        ? "linear-gradient(to right, #ff80bf, #ffb3d9)"
+                        : "linear-gradient(to right, #4da6ff, #b3d9ff)";
+                }, 1500);
+            }, 50);
+        }
+
+        function renderFinalFrame(isSuccess) {
+            const animationLoop = () => {
+                if (!bubbleState.active) return;
+                
+                bubbleState.frameCount++;
+                ctx.clearRect(0, 0, 500, 600);
+                
+                if (imgs.bg) ctx.drawImage(imgs.bg, 0, 0, 500, 600);
+                if (imgs.player) ctx.drawImage(imgs.player, p.x, p.y, p.w, p.h);
+                
+                // 캐릭터의 위치 파라미터 전달하여 말풍선 렌더링
+                drawResultBubble(isSuccess, { x: p.x, y: p.y, w: p.w, h: p.h });
+                
+                requestAnimationFrame(animationLoop);
+            };
+            animationLoop();
+        }
+
+        function resetGame() {
+            score = 0;
+            timeLeft = 60;
+            items.length = 0;
+            p.x = 210;
+            
+            // 말풍선 상태 초기화
+            hideResultBubble();
+            bubbleState.frameCount = 0;
+
+            document.getElementById('score').innerText = 0;
+            document.getElementById('timer').innerText = 60;
+            document.getElementById('resPage').style.display = 'none';
+            document.getElementById('game-ui').style.display = 'block';
+
+            gameActive = true;
+            loop();
+            startTimer();
+        }
+
+        // 초기 구동을 위한 기존 캐시 이미지 로드 호출
+        loadSavedImages();
+    </script>
+</body>
+</html>
